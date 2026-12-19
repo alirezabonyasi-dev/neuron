@@ -1,0 +1,788 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl" data-skin="cyan">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>نئورون</title>
+<meta name="claude:search" content="نئورون یک سایت فارسی راست‌به‌چپ با ظاهر ربات‌ها و فیلم‌های علمی‌تخیلی برای پیدا کردن ابزار هوش مصنوعی است. یک ربات چشم‌چرخان در صفحهٔ اول، پس‌زمینهٔ متحرک با چهار تم، فهرست ابزارها با مقایسه، پرامپت‌های جای‌خالی‌دار و ترمینال پرسش‌وپاسخ دارد. در پایین راه ارتباط با سازنده در تلگرام هست. شبیه HUD سایبرپانکی و ترمینال هکری.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;700;900&family=Orbitron:wght@500;700;900&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* Layout idea: sci-fi HUD. A living canvas behind everything, a robot whose eyes follow the pointer, one skin variable set drives all colors. */
+:root{
+  --a:#27e6ff; --b:#7a5cff; --bg:#04070f; --panel:#0a1222; --ink:#e4f1ff; --muted:#8ea3bd;
+  --line:color-mix(in srgb,var(--a) 24%,transparent); --glow:color-mix(in srgb,var(--a) 22%,transparent); --on-a:#001219;
+  --body:'Vazirmatn',system-ui,'Segoe UI',Tahoma,sans-serif; --tech:'Orbitron','Vazirmatn',sans-serif; --mono:'JetBrains Mono',ui-monospace,Menlo,monospace;
+  color-scheme:dark;
+}
+:root[data-skin="matrix"]{--a:#3dff8b;--b:#d6ff3d;--bg:#030a06;--panel:#07140d;--ink:#e2ffee;--muted:#86ab94;--on-a:#001a0b}
+:root[data-skin="ember"]{--a:#ff7a2e;--b:#ff2e63;--bg:#0b0504;--panel:#170b08;--ink:#fff0e6;--muted:#b3917f;--on-a:#1c0800}
+:root[data-skin="violet"]{--a:#c06bff;--b:#ff4fd8;--bg:#07030f;--panel:#110a20;--ink:#f3e9ff;--muted:#a592c2;--on-a:#14001f}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:80px;background:var(--bg)}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--body);line-height:1.9;font-size:16px;-webkit-font-smoothing:antialiased;overflow-x:hidden}
+h1,h2,h3,p{margin:0}
+h1,h2,h3{text-wrap:balance}
+a{color:inherit}
+button,input,textarea,select{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--a);outline-offset:3px;border-radius:6px}
+#fx{position:fixed;inset:0;width:100%;height:100%;z-index:0;display:block}
+body::after{content:"";position:fixed;inset:0;z-index:50;pointer-events:none;opacity:.07;background:repeating-linear-gradient(0deg,#fff 0 1px,transparent 1px 3px)}
+header,main,footer{position:relative;z-index:2}
+.wrap{max-width:1160px;margin:0 auto;padding:0 20px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.mono{font-family:var(--mono);direction:ltr;unicode-bidi:isolate}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<canvas id="fx" aria-hidden="true"></canvas>
+
+<style>
+.nav{position:sticky;top:0;z-index:30;background:color-mix(in srgb,var(--bg) 78%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+.nav .wrap{display:flex;align-items:center;gap:14px;height:66px}
+.ib{border:1px solid var(--line);background:color-mix(in srgb,var(--panel) 80%,transparent);height:42px;min-width:42px;padding:0 12px;border-radius:6px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;font-size:14px;line-height:1}
+.ib:hover{border-color:var(--a);box-shadow:0 0 18px -4px var(--a)}
+.burger{width:42px;padding:0;flex-direction:column;gap:5px}
+.burger i{display:block;width:20px;height:2px;background:var(--a);transition:transform .25s,opacity .25s}
+.burger[aria-expanded="true"] i:nth-child(1){transform:translateY(7px) rotate(45deg)}
+.burger[aria-expanded="true"] i:nth-child(2){opacity:0}
+.burger[aria-expanded="true"] i:nth-child(3){transform:translateY(-7px) rotate(-45deg)}
+.brand{display:flex;align-items:center;gap:10px;text-decoration:none}
+.brand b{font-weight:900;font-size:24px;line-height:1}
+.brand small{font-family:var(--tech);font-size:11px;color:var(--a);letter-spacing:.28em;border:1px solid var(--line);padding:2px 8px;border-radius:3px}
+.brand svg{width:30px;height:30px}
+.sp{flex:1}
+.skinbtn .dot{width:10px;height:10px;border-radius:50%;background:linear-gradient(135deg,var(--a),var(--b));box-shadow:0 0 10px var(--a)}
+@media (max-width:620px){.brand small,.skinbtn .lbl{display:none}}
+.scrim{position:fixed;inset:0;z-index:40;background:rgba(0,0,0,.6);opacity:0;pointer-events:none;transition:opacity .25s}
+.scrim.on{opacity:1;pointer-events:auto}
+.drawer{position:fixed;top:0;bottom:0;inset-inline-start:0;z-index:45;width:min(340px,88vw);background:color-mix(in srgb,var(--panel) 96%,#000);border-inline-end:1px solid var(--a);box-shadow:0 0 60px -10px var(--a);transform:translateX(105%);transition:transform .3s;display:flex;flex-direction:column;padding:20px}
+.drawer.on{transform:none}
+.drawer .dh{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;font-family:var(--tech);font-size:12px;color:var(--a);letter-spacing:.25em}
+.drawer nav{display:flex;flex-direction:column;gap:4px;flex:1}
+.drawer nav a{display:flex;gap:12px;align-items:center;text-decoration:none;padding:10px 12px;border-radius:6px;border:1px solid transparent;font-size:17px}
+.drawer nav a:hover{border-color:var(--line);background:var(--glow)}
+.drawer nav a .n{font-family:var(--tech);font-size:11px;color:var(--a);width:22px}
+.tg{display:flex;align-items:center;justify-content:center;gap:10px;text-decoration:none;background:var(--a);color:var(--on-a);font-weight:700;border-radius:6px;padding:12px 16px;box-shadow:0 0 28px -6px var(--a)}
+.tg svg{width:22px;height:22px;fill:currentColor}
+.tg:hover{filter:brightness(1.12)}
+</style>
+<header class="nav">
+  <div class="wrap">
+    <button class="ib burger" id="burger" type="button" aria-label="باز کردن منو" aria-expanded="false" aria-controls="drawer"><i></i><i></i><i></i></button>
+    <a class="brand" href="#top" aria-label="نئورون، صفحهٔ اصلی">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 2l12 7v14l-12 7-12-7V9z" fill="none" stroke="var(--a)" stroke-width="2"/><circle cx="16" cy="16" r="4" fill="var(--a)"/><path d="M16 12V7M16 25v-5M12.5 18l-4 2.5M19.5 14l4-2.5" stroke="var(--b)" stroke-width="2" stroke-linecap="round"/></svg>
+      <b>نئورون</b><small>NEURON</small>
+    </a>
+    <span class="sp"></span>
+    <button class="ib skinbtn" id="skinBtn" type="button" aria-label="تغییر تم متحرک"><span class="dot"></span><span class="lbl" id="skinLbl">تم: سایان</span></button>
+    <button class="ib" id="fxBtn" type="button" aria-pressed="true" aria-label="روشن و خاموش کردن انیمیشن پس‌زمینه"><span id="fxIco">❚❚</span></button>
+  </div>
+</header>
+<div class="scrim" id="scrim"></div>
+<aside class="drawer" id="drawer" aria-label="منو" aria-hidden="true">
+  <div class="dh"><span>MENU</span><button class="ib" id="drawerClose" type="button" aria-label="بستن منو">✕</button></div>
+  <nav id="drawerNav">
+    <a href="#tools"><span class="n">01</span>ابزارها</a>
+    <a href="#paths"><span class="n">02</span>مسیرهای یادگیری</a>
+    <a href="#prompts"><span class="n">03</span>آزمایشگاه پرامپت</a>
+    <a href="#terminal"><span class="n">04</span>ترمینال نئورون</a>
+    <a href="#glossary"><span class="n">05</span>واژه‌نامه</a>
+    <a href="#contact"><span class="n">06</span>ارتباط با سازنده</a>
+  </nav>
+  <a class="tg" href="https://t.me/Artor_a" target="_blank" rel="noopener noreferrer">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21.5 3.2 2.7 10.4c-1 .4-1 1.2-.2 1.5l4.8 1.5 1.9 5.9c.2.6.4.8.9.8.4 0 .6-.2.9-.4l2.3-2.2 4.8 3.5c.9.5 1.5.2 1.7-.8l3.2-15.2c.3-1.2-.5-1.8-1.5-1.3zM9 13.3l9.6-6c.4-.3.8-.1.5.2L11.200 14.500l-.3 3.200z"/></svg>
+    <span>ارتباط با سازنده در تلگرام</span>
+  </a>
+</aside>
+
+<main id="top">
+<style>
+.hero{padding:44px 0 36px;position:relative}
+.hero .wrap{display:grid;grid-template-columns:1.1fr 1fr;gap:28px;align-items:center}
+.sys{display:inline-flex;gap:10px;align-items:center;font-family:var(--mono);font-size:12px;color:var(--a);border:1px solid var(--line);padding:3px 12px;border-radius:3px;direction:ltr;margin-bottom:18px}
+.sys i{width:7px;height:7px;border-radius:50%;background:var(--a);box-shadow:0 0 10px var(--a);animation:blink 1.6s infinite}
+@keyframes blink{50%{opacity:.25}}
+.glitch{position:relative;display:block;font-weight:900;font-size:clamp(52px,9.5vw,104px);line-height:1.15}
+.glitch::before,.glitch::after{content:attr(data-text);position:absolute;inset:0;pointer-events:none;opacity:0}
+.glitch::before{color:var(--b);animation:gl1 6s infinite steps(1)}
+.glitch::after{color:var(--a);animation:gl2 6s infinite steps(1)}
+@keyframes gl1{0%,92%,100%{opacity:0}93%{opacity:.9;transform:translate(-5px,1px);clip-path:inset(10% 0 55% 0)}95%{opacity:.9;transform:translate(4px,-1px);clip-path:inset(60% 0 8% 0)}97%{opacity:0}}
+@keyframes gl2{0%,93%,100%{opacity:0}94%{opacity:.9;transform:translate(5px,0);clip-path:inset(40% 0 30% 0)}96%{opacity:.9;transform:translate(-4px,1px);clip-path:inset(5% 0 70% 0)}98%{opacity:0}}
+.grad{display:block;font-weight:900;font-size:clamp(34px,6vw,64px);line-height:1.3;background:linear-gradient(100deg,var(--a),var(--b));-webkit-background-clip:text;background-clip:text;color:transparent;margin-bottom:14px}
+.lead{color:var(--muted);font-size:18px;max-width:32em;margin-bottom:24px}
+.cta{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:22px}
+.btn{border:1px solid var(--a);background:transparent;color:var(--ink);border-radius:6px;padding:8px 20px;cursor:pointer;text-decoration:none;font-size:15px;display:inline-flex;align-items:center;gap:8px;line-height:1.7}
+.btn:hover{background:var(--glow);box-shadow:0 0 20px -4px var(--a)}
+.btn.primary{background:var(--a);color:var(--on-a);font-weight:700}
+.btn.primary:hover{filter:brightness(1.12)}
+.btn.ghost{border-color:var(--line)}
+.sbox{display:flex;align-items:center;gap:10px;background:color-mix(in srgb,var(--panel) 86%,transparent);border:1px solid var(--line);border-radius:6px;padding:0 14px;max-width:520px}
+.sbox:focus-within{border-color:var(--a);box-shadow:0 0 24px -6px var(--a)}
+.sbox input{flex:1;min-width:0;height:48px;background:transparent;border:0;outline:none;font-size:16px}
+.sbox kbd{font-family:var(--mono);font-size:12px;border:1px solid var(--line);border-radius:4px;padding:0 8px;color:var(--muted)}
+.found{min-height:28px;margin-top:8px;color:var(--muted);font-size:14px}
+.found a{color:var(--a);margin-inline-start:10px}
+.stats{display:flex;gap:30px;margin-top:16px;flex-wrap:wrap}
+.stats b{font-family:var(--tech);font-weight:700;font-size:30px;display:block;line-height:1.3;color:var(--a)}
+.stats span{color:var(--muted);font-size:13px}
+.botbox{position:relative;max-width:460px;margin-inline:auto;width:100%}
+.botbox svg{width:100%;height:auto;display:block;overflow:visible}
+.bubble{position:absolute;top:2%;inset-inline-start:-2%;max-width:62%;background:color-mix(in srgb,var(--panel) 92%,transparent);border:1px solid var(--a);border-radius:6px;padding:8px 14px;font-size:14px;line-height:1.8;min-height:44px;box-shadow:0 0 24px -8px var(--a)}
+.bubble::after{content:"";position:absolute;bottom:-7px;inset-inline-end:26px;width:12px;height:12px;background:inherit;border:inherit;border-top:0;border-inline-start:0;transform:rotate(45deg)}
+.bubble .cur{display:inline-block;width:8px;height:1em;background:var(--a);vertical-align:-2px;margin-inline-start:2px;animation:blink 1s infinite}
+.ring1{transform-origin:200px 215px;animation:spin 40s linear infinite}
+.ring2{transform-origin:200px 215px;animation:spin 26s linear infinite reverse}
+@keyframes spin{to{transform:rotate(360deg)}}
+.lid{transform-box:fill-box;transform-origin:center;transform:scaleY(0);animation:blinkeye 5.2s infinite}
+@keyframes blinkeye{0%,94%,100%{transform:scaleY(0)}96.5%{transform:scaleY(1)}}
+.mbar{transform-box:fill-box;transform-origin:center bottom;transform:scaleY(.25)}
+.botbox.talk .mbar{animation:talk .42s infinite ease-in-out}
+.mbar:nth-child(2){animation-delay:.07s!important}.mbar:nth-child(3){animation-delay:.15s!important}.mbar:nth-child(4){animation-delay:.04s!important}.mbar:nth-child(5){animation-delay:.12s!important}
+@keyframes talk{0%,100%{transform:scaleY(.25)}50%{transform:scaleY(1)}}
+.scan{animation:scan 3.6s linear infinite}
+@keyframes scan{0%{transform:translateY(-10px)}100%{transform:translateY(160px)}}
+.antg{animation:blink 1.2s infinite}
+@media (max-width:900px){.hero .wrap{grid-template-columns:1fr}.botbox{max-width:380px;order:-1}}
+</style>
+<section class="hero">
+  <div class="wrap">
+    <div>
+      <div class="sys"><i></i><span>NEURON // ONLINE</span></div>
+      <h1><span class="glitch" data-text="مغز دوم">مغز دوم</span><span class="grad">دیجیتال تو</span></h1>
+      <p class="lead">ابزار هوش مصنوعی مناسب کارت را پیدا کن، چند ابزار را کنار هم مقایسه کن، پرامپت آماده را با جای‌خالی‌های خودت پر کن و از ترمینال نئورون راهنمایی بگیر.</p>
+      <div class="cta">
+        <a class="btn primary" href="#tools">شروع کاوش</a>
+        <a class="btn" href="#terminal"><span class="mono">&gt;_</span> باز کردن ترمینال</a>
+      </div>
+      <label class="sbox" for="q"><span aria-hidden="true" class="mono">⌕</span><input id="q" type="search" placeholder="جستجو: ویدیو، لوگو، ایمیل، کد" autocomplete="off"><kbd aria-hidden="true">/</kbd></label>
+      <div class="found" id="found" aria-live="polite"></div>
+      <div class="stats">
+        <div><b id="sTools">22</b><span>ابزار</span></div>
+        <div><b id="sPrompts">12</b><span>پرامپت</span></div>
+        <div><b id="sSkins">4</b><span>تم متحرک</span></div>
+      </div>
+    </div>
+    <div class="botbox" id="botbox">
+      <div class="bubble" id="bubble" aria-live="off"><span id="bubbleTxt">سلام، من نئورونم.</span><span class="cur"></span></div>
+      <svg viewBox="0 0 400 420" role="img" aria-label="ربات نئورون که با چشم‌هایش مکان ماوس را دنبال می‌کند">
+        <defs>
+          <linearGradient id="hg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--a)" stop-opacity=".22"/><stop offset="1" stop-color="var(--b)" stop-opacity=".10"/></linearGradient>
+          <filter id="gw" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+          <clipPath id="faceClip"><rect x="110" y="130" width="180" height="150" rx="34"/></clipPath>
+        </defs>
+        <g class="ring1" fill="none" stroke="var(--a)" stroke-opacity=".5"><circle cx="200" cy="215" r="188" stroke-dasharray="3 9"/><circle cx="200" cy="215" r="170" stroke-opacity=".25"/></g>
+        <g class="ring2" fill="none" stroke="var(--b)" stroke-opacity=".6"><circle cx="200" cy="215" r="150" stroke-dasharray="40 22 6 22" stroke-width="2"/></g>
+        <path d="M100 410c4-55 40-86 100-86s96 31 100 86z" fill="url(#hg)" stroke="var(--a)" stroke-width="2"/>
+        <path d="M168 330l32 26 32-26" fill="none" stroke="var(--a)" stroke-width="2" stroke-opacity=".7"/>
+        <rect x="178" y="272" width="44" height="42" rx="6" fill="var(--panel)" stroke="var(--a)" stroke-opacity=".6"/>
+        <line x1="200" y1="130" x2="200" y2="86" stroke="var(--a)" stroke-width="3"/>
+        <circle class="antg" cx="200" cy="80" r="8" fill="var(--b)" filter="url(#gw)"/>
+        <rect x="92" y="176" width="18" height="56" rx="6" fill="var(--panel)" stroke="var(--a)" stroke-width="2"/>
+        <rect x="290" y="176" width="18" height="56" rx="6" fill="var(--panel)" stroke="var(--a)" stroke-width="2"/>
+        <rect x="110" y="130" width="180" height="150" rx="34" fill="var(--panel)" stroke="var(--a)" stroke-width="3" filter="url(#gw)"/>
+        <rect x="110" y="130" width="180" height="150" rx="34" fill="url(#hg)"/>
+        <g clip-path="url(#faceClip)"><rect class="scan" x="110" y="124" width="180" height="10" fill="var(--a)" opacity=".22"/></g>
+        <g id="eyeL"><circle cx="160" cy="198" r="28" fill="#02060c" stroke="var(--a)" stroke-width="2"/><circle id="pupL" cx="160" cy="198" r="13" fill="var(--a)" filter="url(#gw)"/><circle cx="154" cy="192" r="4" fill="#fff" opacity=".85"/><rect class="lid" x="130" y="170" width="60" height="56" rx="26" fill="var(--panel)"/></g>
+        <g id="eyeR"><circle cx="240" cy="198" r="28" fill="#02060c" stroke="var(--a)" stroke-width="2"/><circle id="pupR" cx="240" cy="198" r="13" fill="var(--a)" filter="url(#gw)"/><circle cx="234" cy="192" r="4" fill="#fff" opacity=".85"/><rect class="lid" x="210" y="170" width="60" height="56" rx="26" fill="var(--panel)"/></g>
+        <g fill="var(--a)"><rect class="mbar" x="164" y="244" width="8" height="22" rx="2"/><rect class="mbar" x="179" y="244" width="8" height="22" rx="2"/><rect class="mbar" x="194" y="244" width="8" height="22" rx="2"/><rect class="mbar" x="209" y="244" width="8" height="22" rx="2"/><rect class="mbar" x="224" y="244" width="8" height="22" rx="2"/></g>
+        <g fill="none" stroke="var(--b)" stroke-width="2" stroke-linecap="round"><path d="M126 148h22M126 154h10"/><path d="M274 148h-22M274 154h-10"/></g>
+      </svg>
+    </div>
+  </div>
+</section>
+
+<style>
+.tick{border-block:1px solid var(--line);background:color-mix(in srgb,var(--panel) 70%,transparent);overflow:hidden;direction:ltr;padding:10px 0}
+.tick .track{display:flex;gap:44px;width:max-content;animation:marq 48s linear infinite;font-family:var(--tech);font-size:13px;color:var(--muted);letter-spacing:.12em;white-space:nowrap}
+.tick .track span::before{content:"◆";color:var(--a);margin-inline-end:44px}
+@keyframes marq{to{transform:translateX(-50%)}}
+</style>
+<div class="tick" aria-hidden="true"><div class="track" id="track"></div></div>
+
+<style>
+section.blk{padding:72px 0 8px}
+.kk{font-family:var(--mono);font-size:12px;color:var(--a);direction:ltr;display:block;margin-bottom:6px}
+.sh{display:flex;align-items:end;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:22px}
+.sh h2{font-weight:900;font-size:clamp(28px,4.4vw,44px);line-height:1.35}
+.sh p{color:var(--muted);margin-top:2px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:22px;align-items:center}
+.sp2{flex:1}
+.chip{border:1px solid var(--line);background:color-mix(in srgb,var(--panel) 70%,transparent);border-radius:4px;padding:2px 14px;font-size:14px;cursor:pointer;line-height:1.9}
+.chip:hover{border-color:var(--a)}
+.chip[aria-pressed="true"]{background:var(--a);border-color:var(--a);color:var(--on-a);font-weight:700}
+select.chip{padding-inline:10px;appearance:none;background-image:none}
+select.chip option{background:var(--panel);color:var(--ink)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(255px,1fr));gap:16px}
+.hud{position:relative;background:color-mix(in srgb,var(--panel) 84%,transparent);border:1px solid var(--line);border-radius:6px}
+.hud::before,.hud::after{content:"";position:absolute;width:14px;height:14px;pointer-events:none;transition:width .2s,height .2s}
+.hud::before{top:-1px;right:-1px;border-top:2px solid var(--a);border-right:2px solid var(--a)}
+.hud::after{bottom:-1px;left:-1px;border-bottom:2px solid var(--a);border-left:2px solid var(--a)}
+.card{padding:18px;display:flex;flex-direction:column;gap:10px;overflow:hidden;transition:border-color .2s,transform .2s}
+.card:hover{border-color:var(--a);transform:translateY(-3px);background-image:radial-gradient(240px 240px at var(--cx,50%) var(--cy,50%),var(--glow),transparent 70%)}
+.card:hover::before,.card:hover::after{width:26px;height:26px}
+.card .top{display:flex;align-items:center;gap:12px}
+.ico{width:44px;height:44px;border:1px solid var(--a);border-radius:6px;display:grid;place-items:center;font-family:var(--tech);font-weight:900;color:var(--a);background:var(--glow);flex:none}
+.card h3{font-size:18px;font-weight:700;line-height:1.5;font-family:var(--tech);letter-spacing:.02em;direction:ltr;text-align:right}
+.card h3.fa{font-family:var(--body);direction:rtl;letter-spacing:0}
+.cat{font-size:13px;color:var(--muted)}
+.card p.d{color:var(--muted);font-size:15px;line-height:1.8;flex:1}
+.tags{display:flex;flex-wrap:wrap;gap:6px}
+.tag{font-size:12px;border:1px solid var(--line);padding:0 10px;border-radius:3px;color:var(--muted);line-height:1.9}
+.tag.hot{color:var(--a);border-color:color-mix(in srgb,var(--a) 55%,transparent)}
+.row{display:flex;gap:8px;align-items:center;margin-top:2px;flex-wrap:wrap}
+.row .btn{padding:4px 14px;font-size:14px}
+.cmp{margin-inline-start:auto;display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--muted);cursor:pointer}
+.cmp input{accent-color:var(--a);width:16px;height:16px}
+.star{border:0;background:transparent;cursor:pointer;font-size:22px;color:var(--muted);padding:0 4px;line-height:1}
+.star[aria-pressed="true"]{color:var(--a);text-shadow:0 0 12px var(--a)}
+.empty{grid-column:1/-1;border:1px dashed var(--line);padding:34px;text-align:center;color:var(--muted);border-radius:6px}
+.cbar{position:fixed;inset-inline:16px;bottom:16px;z-index:35;display:none;justify-content:center;pointer-events:none}
+.cbar.on{display:flex}
+.cbar .in{pointer-events:auto;display:flex;gap:12px;align-items:center;background:var(--panel);border:1px solid var(--a);border-radius:6px;padding:8px 14px;box-shadow:0 0 40px -8px var(--a);font-size:14px}
+</style>
+<section class="blk" id="tools">
+  <div class="wrap">
+    <div class="sh"><div><span class="kk">/tools</span><h2>ابزارها</h2><p id="toolsCount"></p></div></div>
+    <div class="bar" id="toolFilters" role="group" aria-label="فیلتر دستهٔ ابزار"></div>
+    <div class="grid" id="toolGrid"></div>
+  </div>
+</section>
+<div class="cbar" id="cbar"><div class="in"><span id="cbarTxt"></span><button class="btn primary" id="cbarGo" type="button">مقایسه</button><button class="btn ghost" id="cbarClr" type="button">پاک کردن</button></div></div>
+
+<style>
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:20px}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px;position:relative}
+.step{padding:18px;display:flex;flex-direction:column;gap:6px}
+.step .no{font-family:var(--tech);font-size:12px;color:var(--a);letter-spacing:.2em}
+.step h3{font-family:var(--tech);direction:ltr;text-align:right;font-size:20px}
+.step p{color:var(--muted);font-size:15px}
+.step a{color:var(--a);font-size:14px;margin-top:auto;text-decoration:none}
+.step a:hover{text-decoration:underline}
+</style>
+<section class="blk" id="paths">
+  <div class="wrap">
+    <div class="sh"><div><span class="kk">/paths</span><h2>مسیرهای یادگیری</h2><p>نقش خودت را انتخاب کن تا ببینی ابزارها به چه ترتیبی به کارت می‌آیند.</p></div></div>
+    <div class="tabs" id="pathTabs" role="group" aria-label="انتخاب نقش"></div>
+    <div class="steps" id="pathSteps"></div>
+  </div>
+</section>
+
+<style>
+.pgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:16px}
+.sn{font-size:14px;color:var(--muted);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;flex:1;line-height:1.9}
+dialog{border:1px solid var(--a);background:var(--panel);color:var(--ink);border-radius:8px;padding:0;width:min(680px,calc(100vw - 28px));max-height:calc(100dvh - 28px);box-shadow:0 0 80px -10px var(--a)}
+dialog::backdrop{background:rgba(2,4,10,.75)}
+.dlg{display:flex;flex-direction:column;max-height:calc(100dvh - 30px)}
+.dlg header{display:flex;align-items:center;gap:12px;padding:16px 20px;border-bottom:1px solid var(--line)}
+.dlg header h3{flex:1;font-size:19px}
+.dlg .body{padding:18px 20px;overflow:auto;display:flex;flex-direction:column;gap:14px}
+.vars{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px}
+.vars label{display:flex;flex-direction:column;gap:4px;font-size:14px;color:var(--muted)}
+.vars input,.vars textarea,.msgf textarea{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:8px 12px;font-size:15px;resize:vertical;color:var(--ink)}
+.vars input:focus,.vars textarea:focus,.msgf textarea:focus{border-color:var(--a);outline:none;box-shadow:0 0 18px -6px var(--a)}
+.preview{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:14px;white-space:pre-wrap;line-height:2;font-size:15px;min-height:90px}
+.preview mark{background:var(--glow);color:var(--a);padding:0 6px;border-radius:3px}
+.preview mark.f{background:color-mix(in srgb,var(--a) 28%,transparent);color:var(--ink)}
+.dlg footer{display:flex;gap:10px;align-items:center;padding:12px 20px;border-top:1px solid var(--line)}
+.dlg footer .nt{flex:1;color:var(--muted);font-size:13px}
+.cmpwrap{overflow:auto}
+table.cmpt{border-collapse:collapse;width:100%;min-width:520px;font-size:14px}
+table.cmpt th,table.cmpt td{border:1px solid var(--line);padding:8px 12px;text-align:right;vertical-align:top}
+table.cmpt th{color:var(--a);font-weight:500;background:var(--glow)}
+</style>
+<section class="blk" id="prompts">
+  <div class="wrap">
+    <div class="sh"><div><span class="kk">/prompt-lab</span><h2>آزمایشگاه پرامپت</h2><p id="promptsCount"></p></div><button class="btn" id="dailyBtn" type="button">⚡ پرامپت شانسی</button></div>
+    <div class="bar" id="promptFilters" role="group" aria-label="فیلتر دستهٔ پرامپت"></div>
+    <div class="pgrid" id="promptGrid"></div>
+  </div>
+</section>
+<dialog id="dlg" aria-labelledby="dlgT"><div class="dlg">
+  <header><h3 id="dlgT"></h3><button class="ib" id="dlgX" type="button" aria-label="بستن">✕</button></header>
+  <div class="body"><div class="vars" id="dlgVars"></div><div class="preview" id="dlgPrev" aria-live="polite"></div></div>
+  <footer><span class="nt">جای‌خالی‌ها را پر کن، متن همان لحظه ساخته می‌شود.</span><button class="btn primary" id="dlgCopy" type="button">کپی پرامپت</button></footer>
+</div></dialog>
+<dialog id="cdlg" aria-labelledby="cdT"><div class="dlg">
+  <header><h3 id="cdT">مقایسهٔ ابزارها</h3><button class="ib" id="cdX" type="button" aria-label="بستن">✕</button></header>
+  <div class="body"><div class="cmpwrap" id="cdBody"></div></div>
+</div></dialog>
+
+<style>
+.term{overflow:hidden}
+.tbar{display:flex;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid var(--line);background:var(--glow);font-family:var(--mono);font-size:12px;direction:ltr;color:var(--muted)}
+.tbar i{width:11px;height:11px;border-radius:50%;display:block}
+.tbar i:nth-child(1){background:#ff5f57}.tbar i:nth-child(2){background:#febc2e}.tbar i:nth-child(3){background:#28c840}
+.tbar span{margin-inline-start:10px}
+.tlog{height:380px;overflow:auto;padding:16px;font-family:var(--mono);font-size:14px;line-height:1.9;direction:ltr;text-align:left}
+.tlog .ln{white-space:pre-wrap;word-break:break-word}
+.tlog .fa{direction:rtl;text-align:right;font-family:var(--body);unicode-bidi:plaintext}
+.tlog .cmd{color:var(--a)}
+.tlog .ok{color:var(--b)}
+.tlog .dim{color:var(--muted)}
+.tlog a{color:var(--a)}
+.tin{display:flex;gap:10px;align-items:center;border-top:1px solid var(--line);padding:10px 16px;direction:ltr;font-family:var(--mono)}
+.tin b{color:var(--a);font-weight:400;font-size:14px;white-space:nowrap}
+.tin input{flex:1;min-width:0;background:transparent;border:0;outline:none;font-family:var(--mono);font-size:15px;color:var(--ink);direction:auto}
+.tq{display:flex;flex-wrap:wrap;gap:8px;padding:0 16px 14px}
+.tq .chip{font-family:var(--mono);font-size:13px;direction:ltr}
+.honest{margin-top:14px;color:var(--muted);font-size:14px}
+</style>
+<section class="blk" id="terminal">
+  <div class="wrap">
+    <div class="sh"><div><span class="kk">/terminal</span><h2>ترمینال نئورون</h2><p>دستور بنویس یا کارت را به فارسی توضیح بده. تایپ کن <span class="mono">help</span> تا فهرست دستورها را ببینی.</p></div></div>
+    <div class="hud term">
+      <div class="tbar"><i></i><i></i><i></i><span>neuron@ai: ~</span></div>
+      <div class="tlog" id="tlog" aria-live="polite"></div>
+      <div class="tq" id="tq"></div>
+      <form class="tin" id="tform"><b>neuron@ai:~$</b><label class="sr" for="tinp">دستور</label><input id="tinp" type="text" autocomplete="off" spellcheck="false" placeholder="help"></form>
+    </div>
+    <p class="honest">ترمینال مدل هوش مصنوعی نیست. دستورها و پیشنهاد ابزار بر اساس کلیدواژه کار می‌کنند، بدون اینترنت و بدون هزینه.</p>
+  </div>
+</section>
+
+<style>
+.gl{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px}
+.gl details{padding:0}
+.gl summary{cursor:pointer;list-style:none;padding:14px 18px;font-weight:500;display:flex;justify-content:space-between;gap:12px;align-items:center}
+.gl summary::-webkit-details-marker{display:none}
+.gl summary::after{content:"+";font-family:var(--mono);color:var(--a);font-size:20px}
+.gl details[open] summary::after{content:"−"}
+.gl details p{padding:0 18px 16px;color:var(--muted);font-size:15px}
+.gl summary small{font-family:var(--tech);font-size:11px;color:var(--a);letter-spacing:.12em;direction:ltr}
+</style>
+<section class="blk" id="glossary">
+  <div class="wrap">
+    <div class="sh"><div><span class="kk">/glossary</span><h2>واژه‌نامه</h2><p>اصطلاح‌هایی که زیاد می‌شنوی، به زبان ساده.</p></div></div>
+    <div class="gl" id="glGrid"></div>
+  </div>
+</section>
+
+<style>
+.contact{padding:30px;display:grid;grid-template-columns:1fr 1fr;gap:30px;align-items:start;border-color:var(--a);box-shadow:0 0 60px -26px var(--a)}
+.contact h3{font-weight:900;font-size:clamp(26px,4vw,38px);line-height:1.4;margin-bottom:8px}
+.contact .sub{color:var(--muted);margin-bottom:18px}
+.handle{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+.handle code{font-family:var(--mono);direction:ltr;font-size:20px;color:var(--a);border:1px solid var(--line);padding:4px 14px;border-radius:4px;background:var(--glow)}
+.msgf{display:flex;flex-direction:column;gap:10px}
+.msgf label{color:var(--muted);font-size:14px}
+.msgf textarea{min-height:130px}
+.note{font-size:13px;color:var(--muted)}
+@media (max-width:820px){.contact{grid-template-columns:1fr;padding:20px}}
+footer.site{margin-top:72px;border-top:1px solid var(--line);padding:24px 0 40px;color:var(--muted);font-size:14px;background:color-mix(in srgb,var(--bg) 80%,transparent)}
+footer.site .wrap{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center}
+footer.site a{color:var(--a)}
+</style>
+<section class="blk" id="contact">
+  <div class="wrap">
+    <div class="sh"><div><span class="kk">/contact</span><h2>ارتباط با سازنده</h2></div></div>
+    <div class="hud contact">
+      <div>
+        <h3>پیشنهاد، باگ یا همکاری؟ مستقیم در تلگرام بنویس.</h3>
+        <p class="sub">ابزار جدیدی می‌شناسی که در فهرست نیست، یا چیزی خراب است، یا می‌خواهی با هم کار کنیم؟ سازندهٔ نئورون در تلگرام پاسخ می‌دهد.</p>
+        <div class="handle"><code>@Artor_a</code><button class="btn ghost" id="copyId" type="button">کپی آیدی</button></div>
+        <a class="tg" href="https://t.me/Artor_a" target="_blank" rel="noopener noreferrer" style="max-width:340px">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21.5 3.2 2.7 10.4c-1 .4-1 1.2-.2 1.5l4.8 1.5 1.9 5.9c.2.6.4.8.9.8.4 0 .6-.2.9-.4l2.3-2.2 4.8 3.5c.9.5 1.5.2 1.7-.8l3.2-15.2c.3-1.2-.5-1.8-1.5-1.3zM9 13.3l9.6-6c.4-.3.8-.1.5.2L11.200 14.500l-.3 3.200z"/></svg>
+          <span>باز کردن چت تلگرام</span>
+        </a>
+      </div>
+      <div class="msgf">
+        <label for="msgBody">پیش‌نویس پیام</label>
+        <textarea id="msgBody" placeholder="سلام، دربارهٔ نئورون می‌خواستم بگویم که..."></textarea>
+        <div class="row"><button class="btn primary" id="copyMsg" type="button">کپی پیام</button><a class="btn" href="https://t.me/Artor_a" target="_blank" rel="noopener noreferrer">رفتن به تلگرام ↗</a></div>
+        <p class="note">تلگرام اجازه نمی‌دهد متن از یک صفحهٔ وب به چت منتقل شود. پیام را کپی کن و در چت بچسبان.</p>
+      </div>
+    </div>
+  </div>
+</section>
+</main>
+<footer class="site"><div class="wrap"><span>نئورون · نسخهٔ آزمایشی · سقف رایگان و ویژگی ابزارها ممکن است تغییر کند، در سایت خود ابزار بررسی کن.</span><a href="https://t.me/Artor_a" target="_blank" rel="noopener noreferrer">@Artor_a</a></div></footer>
+
+<script>
+(function(){
+"use strict";
+var $=function(id){return document.getElementById(id);};
+var nf=function(n){return Number(n).toLocaleString('fa-IR');};
+var norm=function(s){return String(s||'').replace(/\u200c/g,' ').replace(/ي/g,'ی').replace(/ك/g,'ک').toLowerCase();};
+var store={get:function(k,d){try{var v=localStorage.getItem(k);return v?JSON.parse(v):d;}catch(e){return d;}},set:function(k,v){try{localStorage.setItem(k,JSON.stringify(v));}catch(e){}}};
+var root=document.documentElement;
+var reduce=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/* ================= DATA ================= */
+var CATS={chat:'نوشتن و گفتگو',research:'پژوهش',image:'تصویر',video:'ویدیو',audio:'صدا و موسیقی',code:'کدنویسی',design:'طراحی و ارائه'};
+var TOOLS=[
+{id:'chatgpt',name:'ChatGPT',cat:'chat',url:'https://chatgpt.com',free:true,fa:true,desc:'دستیار گفتگوی عمومی برای نوشتن، خلاصه‌سازی، ترجمه و تحلیل.',kw:['نوشت','متن','ایمیل','خلاصه','ترجمه','ایده','سوال','گفتگو','چت'],why:'برای کارهای متنی روزمره انعطاف زیادی دارد.'},
+{id:'claude',name:'Claude',cat:'chat',url:'https://claude.ai',free:true,fa:true,desc:'مناسب نوشتن طولانی، تحلیل فایل و کار با کد.',kw:['نوشت','طولانی','فایل','تحلیل','کد','گزارش','مقاله','خلاصه','متن'],why:'متن‌های بلند و فایل‌ها را خوب دنبال می‌کند.'},
+{id:'gemini',name:'Gemini',cat:'chat',url:'https://gemini.google.com',free:true,fa:true,desc:'دستیار گوگل که به سرویس‌های گوگل وصل می‌شود.',kw:['گوگل','جیمیل','درایو','تصویر','سوال','ترجمه','متن'],why:'اگر با سرویس‌های گوگل کار می‌کنی راحت‌تر جا می‌افتد.'},
+{id:'deepl',name:'DeepL',cat:'chat',url:'https://www.deepl.com',free:true,fa:false,desc:'ترجمهٔ دقیق متن و سند، مخصوصاً بین زبان‌های اروپایی.',kw:['ترجمه','زبان','انگلیسی','سند'],why:'تمرکزش فقط ترجمه است و لحن را خوب نگه می‌دارد.'},
+{id:'perplexity',name:'Perplexity',cat:'research',url:'https://www.perplexity.ai',free:true,fa:true,desc:'جستجوی پاسخ‌محور که جواب را با منبع نشان می‌دهد.',kw:['جستجو','منبع','خبر','تحقیق','پژوهش','مقاله','بررسی'],why:'جواب را همراه لینک منبع می‌دهد تا خودت بررسی کنی.'},
+{id:'notebooklm',name:'NotebookLM',cat:'research',url:'https://notebooklm.google',free:true,fa:false,desc:'از فایل‌ها و منبع‌های خودت خلاصه و پرسش‌وپاسخ می‌سازد.',kw:['pdf','فایل','کتاب','درس','جزوه','مطالعه','خلاصه','پادکست'],why:'فقط از منابعی که خودت می‌دهی جواب می‌سازد.'},
+{id:'midjourney',name:'Midjourney',cat:'image',url:'https://www.midjourney.com',free:false,fa:false,desc:'تصویرسازی هنری با کیفیت بالا و سبک‌های متنوع.',kw:['تصویر','عکس','نقاشی','هنری','پوستر','تصویرسازی','کاور'],why:'برای تصویر هنری و خیال‌پردازانه از قوی‌ترین گزینه‌هاست.'},
+{id:'leonardo',name:'Leonardo',cat:'image',url:'https://leonardo.ai',free:true,fa:false,desc:'تولید تصویر با کنترل زیاد روی سبک، مناسب بازی و کاراکتر.',kw:['تصویر','کاراکتر','بازی','عکس','هنری','مفهومی'],why:'کنترل سبک و مدل‌های متنوع دارد.'},
+{id:'ideogram',name:'Ideogram',cat:'image',url:'https://ideogram.ai',free:true,fa:false,desc:'تولید تصویر که نوشتهٔ داخل تصویر را بهتر درمی‌آورد.',kw:['تصویر','لوگو','پوستر','نوشته','تایپوگرافی','بنر'],why:'نوشتهٔ داخل تصویر را خواناتر می‌سازد.'},
+{id:'firefly',name:'Adobe Firefly',cat:'image',url:'https://firefly.adobe.com',free:true,fa:false,desc:'تولید و ویرایش تصویر با تمرکز بر استفادهٔ تجاری.',kw:['تصویر','عکس','ویرایش','تبلیغ','تجاری','محصول'],why:'برای تبلیغ و کار تجاری انتخاب مطمئن‌تری است.'},
+{id:'removebg',name:'Remove.bg',cat:'image',url:'https://www.remove.bg',free:true,fa:false,desc:'حذف پس‌زمینهٔ عکس در چند ثانیه.',kw:['پس زمینه','حذف','عکس محصول','برش','عکس'],why:'فقط یک کار می‌کند و سریع انجامش می‌دهد.'},
+{id:'runway',name:'Runway',cat:'video',url:'https://runwayml.com',free:true,fa:false,desc:'تولید و ویرایش ویدیو از روی متن یا تصویر.',kw:['ویدیو','فیلم','کلیپ','انیمیشن','ریلز','تدوین'],why:'ساخت کلیپ از متن و تصویر را در یک جا دارد.'},
+{id:'heygen',name:'HeyGen',cat:'video',url:'https://www.heygen.com',free:true,fa:false,desc:'ساخت ویدیوی گوینده با آواتار از روی متن.',kw:['ویدیو','گوینده','آواتار','آموزش','معرفی','دوبله'],why:'بدون جلوی دوربین رفتن، ویدیوی گوینده‌دار می‌سازد.'},
+{id:'elevenlabs',name:'ElevenLabs',cat:'audio',url:'https://elevenlabs.io',free:true,fa:false,desc:'تبدیل متن به گفتار طبیعی و شبیه‌سازی صدا.',kw:['صدا','گوینده','دوبله','خوانش','پادکست','ویس','گفتار'],why:'صدای گوینده‌اش از بیشتر رقبا طبیعی‌تر شنیده می‌شود.'},
+{id:'suno',name:'Suno',cat:'audio',url:'https://suno.com',free:true,fa:false,desc:'ساخت آهنگ کامل از روی یک توضیح متنی.',kw:['آهنگ','موسیقی','ترانه','آهنگسازی','ملودی'],why:'از یک توضیح، آهنگ کامل با خواننده می‌سازد.'},
+{id:'descript',name:'Descript',cat:'audio',url:'https://www.descript.com',free:true,fa:false,desc:'ویرایش صدا و ویدیو با ویرایش متن پیاده‌شده.',kw:['تدوین','پادکست','ویدیو','صدا','زیرنویس','ویرایش'],why:'تدوین را مثل ویرایش یک متن ساده می‌کند.'},
+{id:'cursor',name:'Cursor',cat:'code',url:'https://cursor.com',free:true,fa:false,desc:'ویرایشگر کد با دستیار هوشمند داخل پروژه.',kw:['کد','برنامه','سایت','اپ','باگ','پروژه','وب'],why:'کل پروژه را می‌بیند و روی چند فایل با هم کار می‌کند.'},
+{id:'copilot',name:'GitHub Copilot',cat:'code',url:'https://github.com/features/copilot',free:true,fa:false,desc:'تکمیل و توضیح کد داخل ویرایشگر خودت.',kw:['کد','برنامه','باگ','تکمیل','گیت'],why:'داخل ویرایشگر فعلی‌ات کار می‌کند.'},
+{id:'replit',name:'Replit',cat:'code',url:'https://replit.com',free:true,fa:false,desc:'محیط کدنویسی آنلاین که برنامه را همان‌جا اجرا و منتشر می‌کند.',kw:['کد','برنامه','سایت','اپ','انتشار','آنلاین','تازه کار'],why:'بدون نصب چیزی روی سیستم، کد را اجرا و منتشر می‌کنی.'},
+{id:'canva',name:'Canva',cat:'design',url:'https://www.canva.com',free:true,fa:true,desc:'طراحی پوستر، پست و ارائه با قالب آماده و ابزار هوشمند.',kw:['پوستر','پست','اینستاگرام','لوگو','طراحی','بنر','استوری'],why:'قالب آماده دارد و برای غیرطراح‌ها ساده است.'},
+{id:'gamma',name:'Gamma',cat:'design',url:'https://gamma.app',free:true,fa:false,desc:'از یک توضیح کوتاه، اسلاید و صفحهٔ ارائه می‌سازد.',kw:['اسلاید','ارائه','پاورپوینت','presentation','سخنرانی'],why:'پیش‌نویس اسلاید را از یک توضیح کوتاه درمی‌آورد.'},
+{id:'napkin',name:'Napkin',cat:'design',url:'https://www.napkin.ai',free:true,fa:false,desc:'متن را به نمودار و اینفوگرافیک تبدیل می‌کند.',kw:['نمودار','اینفوگرافیک','دیاگرام','فلوچارت','ارائه','گزارش'],why:'از متن ساده، نمودار و دیاگرام درمی‌آورد.'}
+];
+var PCATS=['نوشتن','کدنویسی','تصویر و ویدیو','یادگیری','کسب‌وکار'];
+var PROMPTS=[
+{id:'p1',cat:'نوشتن',title:'خلاصهٔ مقاله برای یک مخاطب',text:'متن زیر را در {{تعداد نکته}} نکتهٔ کلیدی برای {{مخاطب}} خلاصه کن. زبان ساده و فارسی روان باشد و اصطلاح تخصصی را توضیح بده.\n\n{{متن}}'},
+{id:'p2',cat:'نوشتن',title:'ایمیل رسمی',text:'یک ایمیل رسمی به {{گیرنده}} بنویس دربارهٔ {{موضوع}}. لحن {{لحن}} باشد، حداکثر ۱۵۰ کلمه و یک موضوع (Subject) پیشنهادی هم بده.'},
+{id:'p3',cat:'نوشتن',title:'کپشن اینستاگرام در سه لحن',text:'برای {{محصول}} سه کپشن اینستاگرام برای {{مخاطب}} بنویس: یکی صمیمی، یکی رسمی و یکی طنز. هر کدام سه هشتگ مرتبط داشته باشد.'},
+{id:'p4',cat:'کدنویسی',title:'معلم برنامه‌نویسی',text:'نقش یک معلم {{زبان}} را بازی کن. من در سطح {{سطح}} هستم. موضوع امروز {{موضوع}} است. یک مثال کوچک بزن، بعد سه تمرین بده و منتظر جواب من بمان.'},
+{id:'p5',cat:'کدنویسی',title:'بازبینی کد',text:'این کد {{زبان}} را بازبینی کن. باگ‌ها، مشکل‌های امنیتی و بخش‌های ناخوانا را پیدا کن و برای هر مورد یک راه‌حل پیشنهادی بنویس.\n\n{{کد}}'},
+{id:'p6',cat:'تصویر و ویدیو',title:'پرتره سینمایی',text:'پرتره‌ای سینمایی از {{سوژه}}، نور {{نور}}، لنز ۸۵ میلی‌متر، عمق میدان کم، رنگ‌بندی {{رنگ}}، جزئیات بالا. اگر ابزار نتیجهٔ ضعیفی داد، همین توضیح را به انگلیسی ترجمه کن و دوباره بفرست.'},
+{id:'p7',cat:'تصویر و ویدیو',title:'لوگوی مینیمال',text:'لوگوی مینیمال برای برند {{برند}} در حوزهٔ {{حوزه}}، با {{تعداد رنگ}} رنگ، پس‌زمینهٔ ساده و سبک وکتور تخت.'},
+{id:'p8',cat:'تصویر و ویدیو',title:'صحنهٔ پنج‌ثانیه‌ای ویدیو',text:'ویدیوی ۵ ثانیه‌ای از {{صحنه}}، حرکت دوربین {{حرکت دوربین}}، نور {{نور}}، سبک سینمایی و بدون متن روی تصویر.'},
+{id:'p9',cat:'یادگیری',title:'برنامهٔ مطالعه',text:'برای یادگیری {{موضوع}} در {{مدت}} هفته برنامهٔ مطالعه بساز. روزی {{ساعت}} ساعت وقت دارم. هر هفته هدف، یک منبع و یک تمرین داشته باشد.'},
+{id:'p10',cat:'یادگیری',title:'مربی مصاحبه',text:'برای موقعیت شغلی {{شغل}} هشت سؤال مصاحبه بپرس، یکی‌یکی. بعد از هر جواب من، بازخورد کوتاه بده و از ۱۰ نمره بده.'},
+{id:'p11',cat:'کسب‌وکار',title:'نام‌های پیشنهادی برند',text:'برای {{کسب‌وکار}} ده نام کوتاه و راحت‌تلفظ پیشنهاد بده. برای هر نام یک جمله دلیل بنویس و بگو چه حسی منتقل می‌کند.'},
+{id:'p12',cat:'کسب‌وکار',title:'ایده‌پردازی با بودجه',text:'ده ایده برای {{هدف}} بده که با بودجهٔ {{بودجه}} شدنی باشد. هر ایده را با بزرگ‌ترین ریسکش بنویس.'}
+];
+var PATHS=[
+{k:'محتواساز',steps:[['chatgpt','ایده و متن را بنویس: سناریو، کپشن و عنوان.'],['canva','تصویر و پست را با قالب آماده بساز.'],['runway','از تصویر یا متن، کلیپ کوتاه بگیر.'],['elevenlabs','برای ویدیو گوینده و صدای طبیعی اضافه کن.']]},
+{k:'برنامه‌نویس',steps:[['claude','ساختار پروژه را طراحی کن و کد را توضیح بگیر.'],['cursor','کد را داخل ویرایشگر و با دید کل پروژه بنویس.'],['copilot','تکمیل خودکار را برای کارهای تکراری روشن بگذار.'],['replit','برنامه را اجرا و منتشر کن.']]},
+{k:'دانشجو',steps:[['perplexity','منبع و مقالهٔ مرتبط را پیدا کن.'],['notebooklm','فایل‌های درس را خلاصه کن و از آن‌ها سؤال بپرس.'],['claude','نوشتهٔ خودت را بازبینی و تحلیل کن.'],['deepl','متن‌های خارجی را ترجمه کن.']]},
+{k:'طراح و بازاریاب',steps:[['ideogram','تصویر و پوستر با نوشتهٔ خوانا بساز.'],['firefly','تصویر را برای استفادهٔ تجاری ویرایش کن.'],['canva','همه را در یک طرح نهایی کنار هم بگذار.'],['gamma','برای ارائه به مشتری اسلاید بساز.']]}
+];
+var GLOSS=[
+['LLM','مدل زبانی بزرگ','برنامه‌ای که با دیدن حجم عظیمی از متن یاد گرفته کلمهٔ بعدی را حدس بزند. چت‌بات‌ها روی همین ساخته می‌شوند.'],
+['Prompt','پرامپت','متنی که به مدل می‌دهی تا بداند چه می‌خواهی. هرچه دقیق‌تر باشد، جواب بهتر می‌شود.'],
+['Token','توکن','تکه‌های کوچک متن که مدل با آن‌ها کار می‌کند. محدودیت طول و هزینهٔ بعضی سرویس‌ها با توکن حساب می‌شود.'],
+['Hallucination','توهم مدل','وقتی مدل با اطمینان چیز نادرست می‌گوید. مهم‌ترین عددها و منبع‌ها را همیشه خودت بررسی کن.'],
+['Context window','پنجرهٔ زمینه','مقدار متنی که مدل در یک گفتگو می‌تواند همزمان در نظر بگیرد.'],
+['Fine-tuning','تنظیم دقیق','آموزش بیشتر یک مدل آماده با دادهٔ خاص، تا در یک کار مشخص بهتر شود.'],
+['Multimodal','چندرسانه‌ای','مدلی که فقط متن نمی‌فهمد و می‌تواند تصویر، صدا یا ویدیو هم ببیند یا بسازد.'],
+['API','رابط برنامه‌نویسی','راهی که برنامه‌ها با آن مستقیم به یک مدل پیام می‌فرستند و جواب می‌گیرند.']
+];
+var SKINS=[['cyan','سایان','net'],['matrix','ماتریکس','rain'],['ember','آتشین','ember'],['violet','کوانتوم','warp']];
+
+/* ================= STATE ================= */
+var S={tcat:'all',pcat:'all',q:'',onlyFav:false,favs:store.get('neuron-favs',[]),cmp:[]};
+var isFav=function(id){return S.favs.indexOf(id)>-1;};
+function byId(id){for(var i=0;i<TOOLS.length;i++){if(TOOLS[i].id===id)return TOOLS[i];}return null;}
+function chip(label,on,fn){var b=document.createElement('button');b.type='button';b.className='chip';b.textContent=label;b.setAttribute('aria-pressed',on?'true':'false');b.addEventListener('click',fn);return b;}
+
+/* ================= TOOLS ================= */
+function matchTool(t,ignoreCat){
+  if(!ignoreCat&&S.tcat!=='all'&&t.cat!==S.tcat)return false;
+  if(S.onlyFav&&!isFav(t.id))return false;
+  if(!S.q)return true;
+  return norm([t.name,CATS[t.cat],t.desc,t.kw.join(' ')].join(' ')).indexOf(S.q)>-1;
+}
+var sortMode='def';
+function filters(){
+  var box=$('toolFilters');box.innerHTML='';
+  box.appendChild(chip('همه',S.tcat==='all'&&!S.onlyFav,function(){S.tcat='all';S.onlyFav=false;filters();tools();}));
+  Object.keys(CATS).forEach(function(k){box.appendChild(chip(CATS[k],S.tcat===k&&!S.onlyFav,function(){S.tcat=k;S.onlyFav=false;filters();tools();}));});
+  var sp=document.createElement('span');sp.className='sp2';box.appendChild(sp);
+  var sel=document.createElement('select');sel.className='chip';sel.setAttribute('aria-label','مرتب‌سازی');
+  [['def','ترتیب پیش‌فرض'],['free','اول رایگان‌ها'],['fa','اول پشتیبان فارسی'],['name','الفبایی']].forEach(function(o){var op=document.createElement('option');op.value=o[0];op.textContent=o[1];if(o[0]===sortMode)op.selected=true;sel.appendChild(op);});
+  sel.addEventListener('change',function(){sortMode=sel.value;tools();});
+  box.appendChild(sel);
+  box.appendChild(chip('★ ذخیره‌شده‌ها ('+nf(S.favs.length)+')',S.onlyFav,function(){S.onlyFav=!S.onlyFav;filters();tools();}));
+}
+function tools(){
+  var grid=$('toolGrid');grid.innerHTML='';
+  var list=TOOLS.filter(function(t){return matchTool(t);});
+  if(sortMode==='free')list.sort(function(a,b){return (b.free?1:0)-(a.free?1:0);});
+  if(sortMode==='fa')list.sort(function(a,b){return (b.fa?1:0)-(a.fa?1:0);});
+  if(sortMode==='name')list.sort(function(a,b){return a.name.localeCompare(b.name);});
+  $('toolsCount').textContent=nf(list.length)+' ابزار از '+nf(TOOLS.length);
+  if(!list.length){var e=document.createElement('div');e.className='empty';e.textContent=S.onlyFav?'هنوز ابزاری ذخیره نکرده‌ای. ستارهٔ کارت‌ها را بزن.':'ابزاری با این فیلتر پیدا نشد. جستجو را کوتاه‌تر کن یا دستهٔ دیگری را انتخاب کن.';grid.appendChild(e);found();return;}
+  list.forEach(function(t){
+    var c=document.createElement('article');c.className='hud card';
+    var top=document.createElement('div');top.className='top';
+    var ic=document.createElement('div');ic.className='ico';ic.setAttribute('aria-hidden','true');ic.textContent=t.name.charAt(0).toUpperCase();
+    var hd=document.createElement('div');var h=document.createElement('h3');h.textContent=t.name;var ct=document.createElement('div');ct.className='cat';ct.textContent=CATS[t.cat];hd.appendChild(h);hd.appendChild(ct);top.appendChild(ic);top.appendChild(hd);
+    var p=document.createElement('p');p.className='d';p.textContent=t.desc;
+    var tg=document.createElement('div');tg.className='tags';
+    var a=document.createElement('span');a.className='tag'+(t.free?' hot':'');a.textContent=t.free?'پلن رایگان دارد':'پولی';tg.appendChild(a);
+    if(t.fa){var f=document.createElement('span');f.className='tag';f.textContent='فارسی';tg.appendChild(f);}
+    var row=document.createElement('div');row.className='row';
+    var go=document.createElement('a');go.className='btn primary';go.href=t.url;go.target='_blank';go.rel='noopener noreferrer';go.textContent='رفتن به سایت ↗';
+    var st=document.createElement('button');st.type='button';st.className='star';st.textContent='★';st.setAttribute('aria-pressed',isFav(t.id)?'true':'false');st.setAttribute('aria-label',(isFav(t.id)?'حذف از ذخیره‌شده‌ها: ':'ذخیره: ')+t.name);
+    st.addEventListener('click',function(){var i=S.favs.indexOf(t.id);if(i>-1)S.favs.splice(i,1);else S.favs.push(t.id);store.set('neuron-favs',S.favs);filters();tools();});
+    var cl=document.createElement('label');cl.className='cmp';var ck=document.createElement('input');ck.type='checkbox';ck.checked=S.cmp.indexOf(t.id)>-1;
+    ck.addEventListener('change',function(){
+      var i=S.cmp.indexOf(t.id);
+      if(ck.checked){if(S.cmp.length>=3){ck.checked=false;return;}if(i<0)S.cmp.push(t.id);}else if(i>-1)S.cmp.splice(i,1);
+      cmpBar();
+    });
+    cl.appendChild(ck);cl.appendChild(document.createTextNode('مقایسه'));
+    row.appendChild(go);row.appendChild(st);row.appendChild(cl);
+    c.appendChild(top);c.appendChild(p);c.appendChild(tg);c.appendChild(row);grid.appendChild(c);
+  });
+  found();
+}
+function cmpBar(){
+  var n=S.cmp.length;$('cbar').classList.toggle('on',n>0);
+  $('cbarTxt').textContent=nf(n)+' ابزار انتخاب شد'+(n<2?' (دست‌کم دو ابزار لازم است)':' (حداکثر ۳)');
+  $('cbarGo').disabled=n<2;$('cbarGo').style.opacity=n<2?.5:1;
+}
+$('cbarClr').addEventListener('click',function(){S.cmp=[];cmpBar();tools();});
+$('cbarGo').addEventListener('click',function(){
+  if(S.cmp.length<2)return;
+  var ts=S.cmp.map(byId),tb=document.createElement('table');tb.className='cmpt';
+  var rows=[['ابزار',function(t){return t.name;}],['دسته',function(t){return CATS[t.cat];}],['قیمت',function(t){return t.free?'پلن رایگان دارد':'پولی';}],['فارسی',function(t){return t.fa?'پشتیبانی می‌کند':'تمرکز اصلی روی انگلیسی';}],['بهترین برای',function(t){return t.why;}],['توضیح',function(t){return t.desc;}]];
+  rows.forEach(function(r){var tr=document.createElement('tr');var th=document.createElement('th');th.textContent=r[0];tr.appendChild(th);ts.forEach(function(t){var td=document.createElement('td');td.textContent=r[1](t);tr.appendChild(td);});tb.appendChild(tr);});
+  var lr=document.createElement('tr');var lh=document.createElement('th');lh.textContent='لینک';lr.appendChild(lh);
+  ts.forEach(function(t){var td=document.createElement('td');var a=document.createElement('a');a.href=t.url;a.target='_blank';a.rel='noopener noreferrer';a.textContent='رفتن ↗';a.style.color='var(--a)';td.appendChild(a);lr.appendChild(td);});tb.appendChild(lr);
+  var b=$('cdBody');b.innerHTML='';b.appendChild(tb);openDlg($('cdlg'));
+});
+function openDlg(d){try{d.showModal();}catch(e){d.setAttribute('open','');}}
+function closeDlg(d){try{d.close();}catch(e){d.removeAttribute('open');}}
+$('cdX').addEventListener('click',function(){closeDlg($('cdlg'));});
+$('cdlg').addEventListener('click',function(e){if(e.target===$('cdlg'))closeDlg($('cdlg'));});
+
+/* ================= PATHS ================= */
+var pathIdx=0;
+function paths(){
+  var tabs=$('pathTabs');tabs.innerHTML='';
+  PATHS.forEach(function(p,i){tabs.appendChild(chip(p.k,i===pathIdx,function(){pathIdx=i;paths();}));});
+  var box=$('pathSteps');box.innerHTML='';
+  PATHS[pathIdx].steps.forEach(function(s,i){
+    var t=byId(s[0]);var c=document.createElement('div');c.className='hud step';
+    var n=document.createElement('span');n.className='no';n.textContent='STEP 0'+(i+1);
+    var h=document.createElement('h3');h.textContent=t.name;
+    var p=document.createElement('p');p.textContent=s[1];
+    var a=document.createElement('a');a.href=t.url;a.target='_blank';a.rel='noopener noreferrer';a.textContent='رفتن به '+t.name+' ↗';
+    c.appendChild(n);c.appendChild(h);c.appendChild(p);c.appendChild(a);box.appendChild(c);
+  });
+}
+
+/* ================= PROMPTS ================= */
+function varsOf(t){var o=[],s={},re=/\{\{([^}]+)\}\}/g,m;while((m=re.exec(t))){if(!s[m[1]]){s[m[1]]=1;o.push(m[1]);}}return o;}
+function matchP(p,ignoreCat){if(!ignoreCat&&S.pcat!=='all'&&p.cat!==S.pcat)return false;if(!S.q)return true;return norm(p.title+' '+p.cat+' '+p.text).indexOf(S.q)>-1;}
+function pfilters(){var b=$('promptFilters');b.innerHTML='';b.appendChild(chip('همه',S.pcat==='all',function(){S.pcat='all';pfilters();prompts();}));PCATS.forEach(function(c){b.appendChild(chip(c,S.pcat===c,function(){S.pcat=c;pfilters();prompts();}));});}
+function copyText(text,btn,restore){
+  function done(ok){var old=restore||btn.textContent;btn.textContent=ok?'کپی شد ✓':'کپی نشد، متن را دستی انتخاب کن';setTimeout(function(){btn.textContent=old;},1800);}
+  function fb(){try{var ta=document.createElement('textarea');ta.value=text;ta.style.position='fixed';ta.style.opacity='0';document.body.appendChild(ta);ta.select();var ok=document.execCommand('copy');document.body.removeChild(ta);done(ok);}catch(e){done(false);}}
+  try{if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(text).then(function(){done(true);},fb);}else fb();}catch(e){fb();}
+}
+function prompts(){
+  var g=$('promptGrid');g.innerHTML='';var list=PROMPTS.filter(function(p){return matchP(p);});
+  $('promptsCount').textContent=nf(list.length)+' پرامپت، هر کدام با جای‌خالی برای شخصی‌سازی';
+  if(!list.length){var e=document.createElement('div');e.className='empty';e.textContent='پرامپتی با این فیلتر پیدا نشد. جستجو را پاک کن یا دستهٔ دیگری را بزن.';g.appendChild(e);found();return;}
+  list.forEach(function(p){
+    var c=document.createElement('article');c.className='hud card';
+    var ct=document.createElement('div');ct.className='cat';ct.textContent=p.cat;
+    var h=document.createElement('h3');h.className='fa';h.textContent=p.title;
+    var sn=document.createElement('p');sn.className='sn';sn.textContent=p.text.replace(/\{\{([^}]+)\}\}/g,'‹$1›');
+    var tg=document.createElement('div');tg.className='tags';var v=document.createElement('span');v.className='tag hot';v.textContent=nf(varsOf(p.text).length)+' جای‌خالی';tg.appendChild(v);
+    var row=document.createElement('div');row.className='row';
+    var o=document.createElement('button');o.type='button';o.className='btn primary';o.textContent='شخصی‌سازی';o.addEventListener('click',function(){openPrompt(p);});
+    var q=document.createElement('button');q.type='button';q.className='btn ghost';q.textContent='کپی سریع';q.addEventListener('click',function(){copyText(p.text.replace(/\{\{([^}]+)\}\}/g,'[$1]'),q,'کپی سریع');});
+    row.appendChild(o);row.appendChild(q);
+    c.appendChild(ct);c.appendChild(h);c.appendChild(sn);c.appendChild(tg);c.appendChild(row);g.appendChild(c);
+  });
+  found();
+}
+var cur=null;
+function inpFor(n){return document.querySelector('[data-var="'+n.replace(/"/g,'')+'"]');}
+function prev(){var b=$('dlgPrev');b.innerHTML='';cur.text.split(/(\{\{[^}]+\}\})/g).forEach(function(s){var m=/^\{\{([^}]+)\}\}$/.exec(s);if(!m){b.appendChild(document.createTextNode(s));return;}var i=inpFor(m[1]);var val=i?i.value.trim():'';var mk=document.createElement('mark');mk.className=val?'f':'';mk.textContent=val||('['+m[1]+']');b.appendChild(mk);});}
+function openPrompt(p){
+  cur=p;$('dlgT').textContent=p.title;var vb=$('dlgVars');vb.innerHTML='';
+  varsOf(p.text).forEach(function(n,i){
+    var lab=document.createElement('label');lab.setAttribute('for','pv'+i);lab.textContent=n;var long=(n==='متن'||n==='کد');
+    var inp=document.createElement(long?'textarea':'input');inp.id='pv'+i;inp.setAttribute('data-var',n);if(long)inp.rows=4;else inp.type='text';
+    inp.addEventListener('input',prev);lab.appendChild(inp);if(long)lab.style.gridColumn='1/-1';vb.appendChild(lab);
+  });
+  prev();openDlg($('dlg'));
+}
+$('dlgX').addEventListener('click',function(){closeDlg($('dlg'));});
+$('dlg').addEventListener('click',function(e){if(e.target===$('dlg'))closeDlg($('dlg'));});
+$('dlgCopy').addEventListener('click',function(){var t=cur.text.replace(/\{\{([^}]+)\}\}/g,function(_,n){var i=inpFor(n);var v=i?i.value.trim():'';return v||('['+n+']');});copyText(t,$('dlgCopy'),'کپی پرامپت');});
+$('dailyBtn').addEventListener('click',function(){openPrompt(PROMPTS[Math.floor(Math.random()*PROMPTS.length)]);});
+
+/* ================= SEARCH ================= */
+function found(){
+  var b=$('found');if(!S.q){b.textContent='';return;}
+  var t=TOOLS.filter(function(x){return matchTool(x,true);}).length,p=PROMPTS.filter(function(x){return matchP(x,true);}).length;
+  b.innerHTML='';b.appendChild(document.createTextNode(nf(t)+' ابزار و '+nf(p)+' پرامپت پیدا شد.'));
+  if(t){var a=document.createElement('a');a.href='#tools';a.textContent='دیدن ابزارها';b.appendChild(a);}
+  if(p){var c=document.createElement('a');c.href='#prompts';c.textContent='دیدن پرامپت‌ها';b.appendChild(c);}
+}
+$('q').addEventListener('input',function(e){S.q=norm(e.target.value.trim());tools();prompts();});
+document.addEventListener('keydown',function(e){var t=(e.target.tagName||'').toLowerCase();if(e.key==='/'&&t!=='input'&&t!=='textarea'){e.preventDefault();$('q').focus();}if(e.key==='Escape')menu(false);});
+
+/* ================= GLOSSARY ================= */
+GLOSS.forEach(function(g){
+  var d=document.createElement('details');d.className='hud';var s=document.createElement('summary');var l=document.createElement('span');l.textContent=g[1];var sm=document.createElement('small');sm.textContent=g[0];s.appendChild(l);s.appendChild(sm);
+  var p=document.createElement('p');p.textContent=g[2];d.appendChild(s);d.appendChild(p);$('glGrid').appendChild(d);
+});
+
+/* ================= ADVISOR + TERMINAL ================= */
+function advise(q){
+  var nq=norm(q),sc=[];
+  TOOLS.forEach(function(t){var s=0;t.kw.forEach(function(k){if(nq.indexOf(norm(k))>-1)s+=2;});if(nq.indexOf(norm(t.name))>-1)s+=5;if(s>0)sc.push({t:t,s:s+(t.free?.5:0)});});
+  sc.sort(function(a,b){return b.s-a.s;});return sc.slice(0,3);
+}
+var log=$('tlog');
+function ln(txt,cls){var d=document.createElement('div');d.className='ln '+(cls||'');d.textContent=txt;log.appendChild(d);log.scrollTop=log.scrollHeight;return d;}
+function lnLink(label,url,pre){var d=document.createElement('div');d.className='ln';if(pre)d.appendChild(document.createTextNode(pre));var a=document.createElement('a');a.href=url;a.target='_blank';a.rel='noopener noreferrer';a.textContent=label;d.appendChild(a);log.appendChild(d);log.scrollTop=log.scrollHeight;}
+function skinSet(name){
+  for(var i=0;i<SKINS.length;i++){if(SKINS[i][0]===name||SKINS[i][1]===name){applySkin(i);return true;}}return false;
+}
+var CMDS={
+  help:function(){['دستورها:','  help               این فهرست','  tools [category]   فهرست ابزارها (chat, research, image, video, audio, code, design)','  find <کلمه>        جستجو در ابزارها','  open <name>        لینک یک ابزار','  random             یک ابزار و یک پرامپت شانسی','  skin [name]        تم: cyan, matrix, ember, violet','  fx on|off          روشن یا خاموش کردن انیمیشن','  contact            راه ارتباط با سازنده','  clear              پاک کردن صفحه','','یا کارت را فارسی بنویس، مثلاً: «برای ریلز ویدیو می‌خواهم»'].forEach(function(l){ln(l,'dim');});},
+  tools:function(a){var c=a[0];var list=TOOLS.filter(function(t){return !c||t.cat===c;});if(!list.length){ln('دسته‌ای با این نام نیست. دسته‌ها: '+Object.keys(CATS).join(', '),'dim');return;}list.forEach(function(t){ln(t.id.padEnd(12)+' '+CATS[t.cat]+(t.free?'  [free]':'  [paid]'));});},
+  find:function(a){var q=norm(a.join(' '));if(!q){ln('یک کلمه بنویس: find video','dim');return;}var l=TOOLS.filter(function(t){return norm([t.name,t.desc,t.kw.join(' ')].join(' ')).indexOf(q)>-1;});if(!l.length)ln('چیزی پیدا نشد.','dim');l.forEach(function(t){ln(t.name+'  —  '+t.desc,'fa');});},
+  open:function(a){var q=norm(a.join(' ')),t=null;TOOLS.forEach(function(x){if(!t&&(norm(x.id)===q||norm(x.name)===q))t=x;});if(!t){ln('ابزاری با این نام نیست. tools را بزن.','dim');return;}lnLink(t.url,t.url,t.name+' → ');},
+  random:function(){var t=TOOLS[Math.floor(Math.random()*TOOLS.length)],p=PROMPTS[Math.floor(Math.random()*PROMPTS.length)];ln('ابزار: '+t.name+' — '+t.why,'fa ok');ln('پرامپت: '+p.title,'fa ok');},
+  skin:function(a){if(!a[0]){ln('تم‌ها: '+SKINS.map(function(s){return s[0];}).join(', '),'dim');return;}if(skinSet(a[0].toLowerCase()))ln('تم عوض شد.','ok');else ln('تم ناشناخته. یکی از این‌ها: cyan, matrix, ember, violet','dim');},
+  fx:function(a){if(a[0]==='off'){setFx(false);ln('انیمیشن خاموش شد.','ok');}else if(a[0]==='on'){setFx(true);ln('انیمیشن روشن شد.','ok');}else ln('fx on یا fx off','dim');},
+  contact:function(){lnLink('t.me/Artor_a','https://t.me/Artor_a','سازنده در تلگرام: @Artor_a  →  ');},
+  clear:function(){log.innerHTML='';},
+  whoami:function(){ln('visitor','dim');}
+};
+function run(raw){
+  var v=raw.trim();if(!v)return;
+  ln('neuron@ai:~$ '+v,'cmd');
+  var parts=v.split(/\s+/),c=parts[0].toLowerCase();
+  if(CMDS[c]&&/^[a-z]+$/i.test(parts[0])){CMDS[c](parts.slice(1));return;}
+  var r=advise(v);
+  if(!r.length){ln('کلیدواژه‌ای که بشناسم پیدا نکردم. کارت را با یک فعل و یک موضوع بنویس، مثلاً «ساخت ویدیو برای ریلز» یا «ترجمهٔ سند».','fa dim');return;}
+  ln('به نظر من این‌ها به کارت می‌آیند:','fa ok');
+  r.forEach(function(x){ln('▸ '+x.t.name+' — '+x.t.why,'fa');lnLink(x.t.url,x.t.url,'   ');});
+}
+ln('NEURON OS v3 — آماده.','ok');ln('help را بزن یا کارت را به فارسی بنویس.','fa dim');
+$('tform').addEventListener('submit',function(e){e.preventDefault();var i=$('tinp');var v=i.value;i.value='';hist.unshift(v);hp=-1;run(v);});
+var hist=[],hp=-1;
+$('tinp').addEventListener('keydown',function(e){if(e.key==='ArrowUp'&&hist.length){e.preventDefault();hp=Math.min(hp+1,hist.length-1);this.value=hist[hp];}if(e.key==='ArrowDown'){e.preventDefault();hp=Math.max(hp-1,-1);this.value=hp<0?'':hist[hp];}});
+['help','tools code','random','skin matrix','برای ریلز ویدیو می‌خواهم','contact'].forEach(function(c){$('tq').appendChild(chip(c,false,function(){run(c);}));});
+
+/* ================= CONTACT ================= */
+$('copyId').addEventListener('click',function(){copyText('@Artor_a',$('copyId'),'کپی آیدی');});
+$('copyMsg').addEventListener('click',function(){copyText($('msgBody').value||'سلام',$('copyMsg'),'کپی پیام');});
+
+/* ================= MENU ================= */
+function menu(on){$('drawer').classList.toggle('on',on);$('scrim').classList.toggle('on',on);$('burger').setAttribute('aria-expanded',on?'true':'false');$('drawer').setAttribute('aria-hidden',on?'false':'true');}
+$('burger').addEventListener('click',function(){menu(!$('drawer').classList.contains('on'));});
+$('drawerClose').addEventListener('click',function(){menu(false);});
+$('scrim').addEventListener('click',function(){menu(false);});
+$('drawerNav').addEventListener('click',function(e){if(e.target.closest('a'))menu(false);});
+
+/* ================= ROBOT ================= */
+var pupL=$('pupL'),pupR=$('pupR'),eyeL=$('eyeL'),eyeR=$('eyeR'),botsvg=document.querySelector('#botbox svg');
+var lastMove=0,tgt=null;
+function look(cx,cy){
+  var sr=botsvg.getBoundingClientRect(),k=sr.width/400;
+  [[eyeL,pupL],[eyeR,pupR]].forEach(function(p){
+    var r=p[0].getBoundingClientRect(),ex=r.left+r.width/2,ey=r.top+r.height/2;
+    var dx=cx-ex,dy=cy-ey,d=Math.sqrt(dx*dx+dy*dy)||1,m=Math.min(11,d/(14*k));
+    p[1].setAttribute('transform','translate('+(dx/d*m).toFixed(2)+' '+(dy/d*m).toFixed(2)+')');
+  });
+}
+document.addEventListener('pointermove',function(e){
+  lastMove=Date.now();look(e.clientX,e.clientY);
+  var c=e.target.closest&&e.target.closest('.card');if(c){var r=c.getBoundingClientRect();c.style.setProperty('--cx',(e.clientX-r.left)+'px');c.style.setProperty('--cy',(e.clientY-r.top)+'px');}
+  ptr.x=e.clientX;ptr.y=e.clientY;
+});
+setInterval(function(){if(Date.now()-lastMove>3000){var r=botsvg.getBoundingClientRect();look(r.left+Math.random()*r.width*1.4-r.width*.2,r.top+Math.random()*r.height*1.2);}},2400);
+var LINES=['سلام، من نئورونم.','کارت چیست؟ ابزارش را پیدا می‌کنم.','ویدیو؟ تصویر؟ کد؟ بگو.','تم را عوض کن تا پس‌زمینه عوض شود.','با دکمهٔ / سریع جستجو کن.'];
+var li=0,ci=0,talkT=null;
+function typeLine(){
+  var s=LINES[li],el=$('bubbleTxt');
+  if(reduce){el.textContent=s;return;}
+  $('botbox').classList.add('talk');
+  (function step(){ci++;el.textContent=s.slice(0,ci);if(ci<s.length){talkT=setTimeout(step,55);}else{$('botbox').classList.remove('talk');talkT=setTimeout(function(){li=(li+1)%LINES.length;ci=0;typeLine();},2600);}})();
+}
+typeLine();
+
+/* ================= FX CANVAS ================= */
+var cv=$('fx'),cx=cv.getContext('2d'),W=0,H=0,DPR=1,raf=0,fxOn=!reduce,mode='net',ptr={x:-9999,y:-9999},sv=0,lastY=window.scrollY;
+var col={a:'#27e6ff',b:'#7a5cff',bg:'#04070f'};
+function rgba(h,a){h=h.replace('#','').trim();if(h.length===3)h=h.split('').map(function(c){return c+c;}).join('');var n=parseInt(h,16);return 'rgba('+(n>>16&255)+','+(n>>8&255)+','+(n&255)+','+a+')';}
+function readCols(){var cs=getComputedStyle(root);col.a=cs.getPropertyValue('--a').trim()||col.a;col.b=cs.getPropertyValue('--b').trim()||col.b;col.bg=cs.getPropertyValue('--bg').trim()||col.bg;}
+var nodes=[],pulses=[],drops=[],stars=[],embers=[],GL='01ابپتجچدرزسشکگلمنوهیABCDEFXYZ0123456789';
+function init(){
+  var area=W*H;
+  nodes=[];for(var i=0;i<Math.max(38,Math.min(90,area/17000));i++)nodes.push({x:Math.random()*W,y:Math.random()*H,vx:(Math.random()-.5)*.35,vy:(Math.random()-.5)*.35});
+  pulses=[];
+  var cols=Math.ceil(W/18);drops=[];for(var j=0;j<cols;j++)drops.push(Math.random()*H/16);
+  stars=[];for(var k=0;k<Math.min(260,area/6000);k++)stars.push({x:(Math.random()-.5)*2,y:(Math.random()-.5)*2,z:Math.random()*1+.05,px:0,py:0});
+  embers=[];for(var m=0;m<Math.min(90,area/14000);m++)embers.push(ember(true));
+}
+function ember(rand){return {x:Math.random()*W,y:rand?Math.random()*H:H+10,vy:.4+Math.random()*1.1,ph:Math.random()*6.28,r:.8+Math.random()*2.2};}
+function paintBg(a){cx.globalCompositeOperation='source-over';cx.fillStyle=rgba(col.bg,a);cx.fillRect(0,0,W,H);}
+function drawNet(){
+  paintBg(1);var n=nodes.length,i,j,a,b,dx,dy,d;
+  for(i=0;i<n;i++){a=nodes[i];a.x+=a.vx;a.y+=a.vy;if(a.x<0||a.x>W)a.vx*=-1;if(a.y<0||a.y>H)a.vy*=-1;
+    dx=ptr.x-a.x;dy=ptr.y-a.y;d=Math.sqrt(dx*dx+dy*dy);if(d<170&&d>1){a.x+=dx/d*.35;a.y+=dy/d*.35;}}
+  cx.lineWidth=1;
+  for(i=0;i<n;i++){a=nodes[i];
+    for(j=i+1;j<n;j++){b=nodes[j];dx=a.x-b.x;dy=a.y-b.y;d=dx*dx+dy*dy;if(d<17000){var al=(1-d/17000)*.38;cx.strokeStyle=rgba(col.a,al);cx.beginPath();cx.moveTo(a.x,a.y);cx.lineTo(b.x,b.y);cx.stroke();
+      if(pulses.length<10&&Math.random()<.0009)pulses.push({a:a,b:b,t:0});}}
+    dx=ptr.x-a.x;dy=ptr.y-a.y;d=Math.sqrt(dx*dx+dy*dy);if(d<170){cx.strokeStyle=rgba(col.b,(1-d/170)*.7);cx.beginPath();cx.moveTo(a.x,a.y);cx.lineTo(ptr.x,ptr.y);cx.stroke();}
+    cx.fillStyle=rgba(col.a,.8);cx.beginPath();cx.arc(a.x,a.y,1.7,0,6.283);cx.fill();}
+  for(i=pulses.length-1;i>=0;i--){var p=pulses[i];p.t+=.025;if(p.t>=1){pulses.splice(i,1);continue;}
+    var x=p.a.x+(p.b.x-p.a.x)*p.t,y=p.a.y+(p.b.y-p.a.y)*p.t;cx.fillStyle=rgba(col.b,.95);cx.shadowColor=col.b;cx.shadowBlur=14;cx.beginPath();cx.arc(x,y,3,0,6.283);cx.fill();cx.shadowBlur=0;}
+}
+function drawRain(){
+  paintBg(.13);cx.font='16px "JetBrains Mono",monospace';
+  for(var i=0;i<drops.length;i++){var ch=GL.charAt(Math.floor(Math.random()*GL.length)),x=i*18,y=drops[i]*16;
+    cx.fillStyle=rgba(col.a,.85);cx.fillText(ch,x,y);cx.fillStyle=rgba(col.b,.9);cx.fillText(GL.charAt(Math.floor(Math.random()*GL.length)),x,y-16);
+    if(y>H&&Math.random()>.975)drops[i]=0;drops[i]+=.55+Math.min(sv,6)*.12;}
+}
+function drawWarp(){
+  paintBg(.28);var sp=.004+Math.min(Math.abs(sv),40)*.0009,i,s,sx,sy;
+  for(i=0;i<stars.length;i++){s=stars[i];sx=W/2+s.x/s.z*W*.5;sy=H/2+s.y/s.z*H*.5;
+    var oz=s.z;s.z-=sp;if(s.z<=.02||sx<0||sx>W||sy<0||sy>H){s.x=(Math.random()-.5)*2;s.y=(Math.random()-.5)*2;s.z=1;continue;}
+    var nx=W/2+s.x/s.z*W*.5,ny=H/2+s.y/s.z*H*.5,br=Math.min(1,(1-s.z)*1.3+.15);
+    cx.strokeStyle=rgba(i%3?col.a:col.b,br);cx.lineWidth=Math.max(.6,(1-s.z)*2.2);cx.beginPath();cx.moveTo(sx,sy);cx.lineTo(nx,ny);cx.stroke();}
+}
+function drawEmber(){
+  paintBg(1);cx.globalCompositeOperation='lighter';
+  for(var i=0;i<embers.length;i++){var e=embers[i];e.y-=e.vy+Math.min(Math.abs(sv),20)*.05;e.ph+=.03;e.x+=Math.sin(e.ph)*.6;
+    if(e.y<-10){embers[i]=ember(false);continue;}
+    var fade=Math.min(1,e.y/(H*.7)),g=cx.createRadialGradient(e.x,e.y,0,e.x,e.y,e.r*7);g.addColorStop(0,rgba(i%4?col.a:col.b,.9*fade));g.addColorStop(1,rgba(col.a,0));
+    cx.fillStyle=g;cx.beginPath();cx.arc(e.x,e.y,e.r*7,0,6.283);cx.fill();}
+  cx.globalCompositeOperation='source-over';
+}
+var DRAW={net:drawNet,rain:drawRain,warp:drawWarp,ember:drawEmber};
+function frame(){sv*=.9;DRAW[mode]();if(fxOn&&!document.hidden)raf=requestAnimationFrame(frame);else raf=0;}
+function start(){if(!raf){raf=requestAnimationFrame(frame);}}
+function still(){paintBg(1);for(var i=0;i<3;i++)DRAW[mode]();}
+function setFx(on){fxOn=on;$('fxBtn').setAttribute('aria-pressed',on?'true':'false');$('fxIco').textContent=on?'❚❚':'▶';store.set('neuron-fx',on);if(on)start();else{cancelAnimationFrame(raf);raf=0;still();}}
+function resize(){DPR=Math.min(window.devicePixelRatio||1,1.5);var w=innerWidth,h=innerHeight;if(w===W&&Math.abs(h-H)<120)return;W=w;H=h;cv.width=W*DPR;cv.height=H*DPR;cx.setTransform(DPR,0,0,DPR,0,0);init();paintBg(1);if(!fxOn)still();}
+window.addEventListener('resize',resize);
+window.addEventListener('scroll',function(){sv+=(window.scrollY-lastY);lastY=window.scrollY;sv=Math.max(-60,Math.min(60,sv));},{passive:true});
+document.addEventListener('visibilitychange',function(){if(!document.hidden&&fxOn)start();});
+document.addEventListener('pointerleave',function(){ptr.x=-9999;ptr.y=-9999;});
+$('fxBtn').addEventListener('click',function(){setFx(!fxOn);});
+
+/* ================= SKIN ================= */
+var skinI=0;
+function applySkin(i){
+  skinI=i;var s=SKINS[i];root.setAttribute('data-skin',s[0]);mode=s[2];$('skinLbl').textContent='تم: '+s[1];store.set('neuron-skin',s[0]);
+  readCols();init();paintBg(1);if(!fxOn)still();
+}
+$('skinBtn').addEventListener('click',function(){applySkin((skinI+1)%SKINS.length);});
+
+/* ================= BOOT ================= */
+$('sTools').textContent=nf(TOOLS.length);$('sPrompts').textContent=nf(PROMPTS.length);$('sSkins').textContent=nf(SKINS.length);
+(function(){var t=$('track'),h='';var names=TOOLS.map(function(x){return x.name.toUpperCase();});for(var k=0;k<2;k++)names.forEach(function(n){h+='<span>'+n+'</span>';});t.innerHTML=h;})();
+filters();tools();paths();pfilters();prompts();cmpBar();
+var savedFx=store.get('neuron-fx',null);if(savedFx!==null&&!reduce)fxOn=!!savedFx;
+$('fxBtn').setAttribute('aria-pressed',fxOn?'true':'false');$('fxIco').textContent=fxOn?'❚❚':'▶';
+var sk=store.get('neuron-skin','cyan');var si=0;SKINS.forEach(function(s,i){if(s[0]===sk)si=i;});
+W=0;H=0;resize();applySkin(si);
+if(fxOn)start();else still();
+})();
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>
